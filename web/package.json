@@ -1,0 +1,12 @@
+{
+  "name": "pcbforge-web",
+  "version": "1.0.0",
+  "description": "PCBForge - prompt to PCB web platform (frontend + API over the native generation engine)",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}

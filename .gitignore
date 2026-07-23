@@ -361,3 +361,24 @@ MigrationBackup/
 
 # Fody - auto-generated XML schema
 FodyWeavers.xsd
+
+# ============================================================================
+# PCBForge (MinGW / Node toolchain) build & runtime artifacts
+# ============================================================================
+*.o
+*.exe
+db/*.o
+pcbforge.db
+pcbforge.db-wal
+pcbforge.db-shm
+generated_board.*
+test_board.*
+board_*.kicad_sch
+board_*.bom.csv
+board_*.net
+sample*.kicad_sch
+sample*.bom.csv
+sample*.net
+*_err.txt
+db/*_err.txt
+web/node_modules/

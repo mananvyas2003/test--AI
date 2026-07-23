@@ -1,0 +1,338 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>PCBForge — Prompt to PCB</title>
+<style>
+  :root {
+    --bg: #0a0e14; --panel: #121822; --panel2: #0e141d; --border: #1e2a3a;
+    --text: #e6edf3; --muted: #8b98a9; --accent: #4f8cff; --accent2: #22d3a6;
+    --warn: #f0b429; --err: #ff5d5d; --chip: #182231;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); }
+  a { color: var(--accent); }
+  header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 16px 28px; border-bottom: 1px solid var(--border);
+    background: linear-gradient(180deg,#0d1420,#0a0e14);
+    position: sticky; top: 0; z-index: 10;
+  }
+  .brand { display: flex; align-items: center; gap: 12px; }
+  .logo { width: 34px; height: 34px; border-radius: 8px;
+    background: linear-gradient(135deg,var(--accent),var(--accent2)); display: grid; place-items: center; font-weight: 800; color: #04121f; }
+  .brand h1 { font-size: 18px; letter-spacing: .3px; }
+  .brand span { color: var(--muted); font-size: 12px; display:block; font-weight:400; }
+  .pill { font-size: 12px; color: var(--muted); border: 1px solid var(--border); padding: 6px 12px; border-radius: 999px; }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 24px 28px 80px; }
+
+  .composer { background: var(--panel); border: 1px solid var(--border); border-radius: 16px; padding: 20px; box-shadow: 0 10px 40px rgba(0,0,0,.3); }
+  .composer h2 { font-size: 15px; margin-bottom: 12px; font-weight: 600; }
+  textarea {
+    width: 100%; min-height: 84px; resize: vertical; background: var(--panel2); color: var(--text);
+    border: 1px solid var(--border); border-radius: 10px; padding: 14px; font-size: 15px; font-family: inherit;
+    outline: none;
+  }
+  textarea:focus { border-color: var(--accent); }
+  .row { display: flex; gap: 12px; align-items: center; margin-top: 14px; flex-wrap: wrap; }
+  button.primary {
+    background: linear-gradient(135deg,var(--accent),#3b6fd6); color: #fff; border: none; padding: 12px 22px;
+    border-radius: 10px; font-size: 15px; font-weight: 600; cursor: pointer; transition: .15s;
+  }
+  button.primary:hover { transform: translateY(-1px); box-shadow: 0 6px 18px rgba(79,140,255,.35); }
+  button.primary:disabled { opacity: .5; cursor: default; transform: none; box-shadow: none; }
+  .chips { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+  .chip { background: var(--chip); border: 1px solid var(--border); color: var(--muted); font-size: 12.5px;
+    padding: 7px 12px; border-radius: 999px; cursor: pointer; transition: .15s; }
+  .chip:hover { color: var(--text); border-color: var(--accent); }
+
+  .status { margin-top: 14px; font-size: 13.5px; color: var(--muted); min-height: 18px; }
+
+  .grid { display: grid; grid-template-columns: 1.35fr 1fr; gap: 18px; margin-top: 22px; }
+  @media (max-width: 980px){ .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; overflow: hidden; }
+  .card h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .8px; color: var(--muted);
+    padding: 14px 16px; border-bottom: 1px solid var(--border); display:flex; justify-content:space-between; align-items:center; }
+  .card .body { padding: 16px; }
+
+  .badges { display: flex; gap: 10px; flex-wrap: wrap; }
+  .badge { display: inline-flex; align-items: center; gap: 7px; font-size: 13px; padding: 8px 12px; border-radius: 10px;
+    border: 1px solid var(--border); background: var(--panel2); }
+  .dot { width: 9px; height: 9px; border-radius: 50%; }
+  .ok { color: var(--accent2); } .ok .dot { background: var(--accent2); }
+  .warnc { color: var(--warn); } .warnc .dot { background: var(--warn); }
+  .errc { color: var(--err); } .errc .dot { background: var(--err); }
+
+  .metrics { display: grid; grid-template-columns: repeat(4,1fr); gap: 10px; margin-top: 4px; }
+  .metric { background: var(--panel2); border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+  .metric .v { font-size: 22px; font-weight: 700; font-family: 'Consolas',monospace; }
+  .metric .l { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing:.5px; margin-top:3px; }
+
+  svg { width: 100%; height: 420px; background:
+    radial-gradient(circle at 1px 1px, #17202e 1px, transparent 0); background-size: 22px 22px;
+    border-radius: 10px; border: 1px solid var(--border); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing:.5px; }
+  td.mono, .mono { font-family: 'Consolas',monospace; }
+  .tag { font-size: 11px; padding: 2px 7px; border-radius: 6px; background: var(--chip); color: var(--muted); }
+  .scroll { max-height: 360px; overflow: auto; }
+
+  .netline { display:flex; justify-content:space-between; padding: 7px 4px; border-bottom: 1px solid var(--border); font-size: 13px; }
+  .netname { font-family:'Consolas',monospace; }
+  .power { color: var(--accent2); }
+
+  .issue { display:flex; gap:8px; padding: 7px 4px; font-size: 13px; border-bottom: 1px solid var(--border); }
+  .downloads { display:flex; gap:10px; flex-wrap:wrap; }
+  .dl { background: var(--panel2); border:1px solid var(--border); color: var(--text); text-decoration:none;
+    padding: 9px 14px; border-radius: 9px; font-size: 13px; display:inline-flex; gap:8px; align-items:center; cursor:pointer;}
+  .dl:hover { border-color: var(--accent); }
+  .muted { color: var(--muted); }
+  .hidden { display: none; }
+  .notes li { margin: 5px 0 5px 18px; font-size: 13px; color: var(--muted); }
+  .fullspan { grid-column: 1 / -1; }
+</style>
+</head>
+<body>
+<header>
+  <div class="brand">
+    <div class="logo">PF</div>
+    <div>
+      <h1>PCBForge</h1>
+      <span>Describe a board in plain English → get a schematic, BOM & netlist</span>
+    </div>
+  </div>
+  <div class="pill" id="db-pill">component DB: —</div>
+</header>
+
+<div class="wrap">
+  <div class="composer">
+    <h2>What do you want to build?</h2>
+    <textarea id="prompt" placeholder="e.g. An ESP32 IoT sensor node with USB-C power, a BME280 over I2C, and a status LED"></textarea>
+    <div class="row">
+      <button class="primary" id="go">Generate PCB</button>
+      <span class="status" id="status"></span>
+    </div>
+    <div class="chips" id="examples">
+      <span class="chip">ESP32 IoT sensor node with USB-C power, BME280 over I2C, and a status LED</span>
+      <span class="chip">5V to 3.3V power supply board with an output header and power LED</span>
+      <span class="chip">Simple board with 3 blinking LEDs powered from 5V</span>
+      <span class="chip">RP2040 board with USB-C and a status LED</span>
+    </div>
+  </div>
+
+  <div id="results" class="hidden">
+    <div class="grid">
+      <!-- Left column -->
+      <div class="card">
+        <h3><span id="board-title">Board</span><span class="tag" id="board-type"></span></h3>
+        <div class="body">
+          <div class="badges" id="badges"></div>
+          <div class="metrics" id="metrics"></div>
+          <div style="margin-top:16px"><svg id="canvas" viewBox="0 0 800 420"></svg></div>
+          <p class="muted" style="margin-top:10px;font-size:12.5px">Board preview: component placement with ratsnest for signal nets. Power/GND shown as rail tags.</p>
+        </div>
+      </div>
+
+      <!-- Right column -->
+      <div class="card">
+        <h3>Design intent</h3>
+        <div class="body">
+          <p id="summary" style="font-size:14px;line-height:1.5"></p>
+          <div class="downloads" id="downloads" style="margin-top:16px"></div>
+          <h3 style="border:none;padding:16px 0 6px 0">Design notes</h3>
+          <ul class="notes" id="notes"></ul>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card">
+        <h3>Bill of materials <span class="tag" id="bom-count"></span></h3>
+        <div class="body scroll">
+          <table><thead><tr><th>Ref</th><th>Value</th><th>MPN</th><th>Package</th><th>Footprint</th></tr></thead>
+          <tbody id="bom"></tbody></table>
+        </div>
+      </div>
+      <div class="card">
+        <h3>Nets <span class="tag" id="net-count"></span></h3>
+        <div class="body scroll" id="nets"></div>
+      </div>
+    </div>
+
+    <div class="grid">
+      <div class="card fullspan">
+        <h3>Electrical rule check</h3>
+        <div class="body scroll" id="erc"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const $ = (id) => document.getElementById(id);
+let LAST = null;
+
+async function loadDbStats(){
+  try {
+    const r = await fetch('/api/db'); const j = await r.json();
+    if (j.ok) $('db-pill').textContent = `component DB: ${j.parts.toLocaleString()} parts`;
+  } catch(e){}
+}
+loadDbStats();
+
+$('examples').addEventListener('click', (e)=>{
+  if (e.target.classList.contains('chip')){ $('prompt').value = e.target.textContent; }
+});
+
+$('go').addEventListener('click', generate);
+$('prompt').addEventListener('keydown', (e)=>{ if(e.key==='Enter' && (e.ctrlKey||e.metaKey)) generate(); });
+
+async function generate(){
+  const prompt = $('prompt').value.trim();
+  if(!prompt){ $('status').textContent = 'Enter a description first.'; return; }
+  $('go').disabled = true;
+  $('status').textContent = 'Generating design, resolving parts & verifying…';
+  const t0 = performance.now();
+  try {
+    const r = await fetch('/api/generate', {
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({prompt})
+    });
+    const j = await r.json();
+    if(!j.ok){ $('status').textContent = 'Error: ' + (j.error||'unknown'); $('go').disabled=false; return; }
+    LAST = j;
+    render(j);
+    const dt = (performance.now()-t0).toFixed(0);
+    $('status').textContent = `Done in ${dt} ms — ${j.components.length} components, ${j.nets.length} nets.`;
+  } catch(e){
+    $('status').textContent = 'Request failed: ' + e.message;
+  }
+  $('go').disabled = false;
+}
+
+function render(j){
+  $('results').classList.remove('hidden');
+  $('board-title').textContent = j.title;
+  $('board-type').textContent = j.requirements.board_type;
+  $('summary').textContent = j.summary;
+
+  // badges
+  const erc = j.erc, ver = j.verification;
+  const b = [];
+  b.push(erc.passed
+    ? `<span class="badge ok"><span class="dot"></span>ERC passed</span>`
+    : `<span class="badge errc"><span class="dot"></span>ERC ${erc.errors} error(s)</span>`);
+  if (erc.warnings) b.push(`<span class="badge warnc"><span class="dot"></span>${erc.warnings} warning(s)</span>`);
+  b.push(ver.roundtrip_ok
+    ? `<span class="badge ok"><span class="dot"></span>Round-trip verified</span>`
+    : `<span class="badge warnc"><span class="dot"></span>Round-trip check</span>`);
+  b.push(`<span class="badge"><span class="dot" style="background:var(--accent)"></span>${j.fab.name} · ${j.fab.layers}L</span>`);
+  $('badges').innerHTML = b.join('');
+
+  // metrics
+  const withMpn = j.components.filter(c=>c.mpn).length;
+  $('metrics').innerHTML = [
+    ['Components', j.components.length],
+    ['Nets', j.nets.length],
+    ['Sourced MPNs', withMpn],
+    ['Reconstructed', ver.reconstructed_nets]
+  ].map(m=>`<div class="metric"><div class="v">${m[1]}</div><div class="l">${m[0]}</div></div>`).join('');
+
+  drawBoard(j);
+
+  // downloads
+  const dl = [
+    ['Schematic (.kicad_sch)', j.artifacts.kicad_sch, (j.files.kicad_sch.split(/[\\/]/).pop())],
+    ['BOM (.csv)', j.artifacts.bom_csv, (j.files.bom_csv.split(/[\\/]/).pop())],
+    ['Netlist (.net)', j.artifacts.netlist, (j.files.netlist.split(/[\\/]/).pop())]
+  ];
+  $('downloads').innerHTML = dl.map((d,i)=>`<span class="dl" data-i="${i}">⬇ ${d[0]}</span>`).join('');
+  $('downloads').querySelectorAll('.dl').forEach(el=>{
+    el.onclick = ()=>{ const d = dl[el.dataset.i]; downloadText(d[2], d[1]); };
+  });
+
+  // notes
+  $('notes').innerHTML = (j.notes||[]).map(n=>`<li>${esc(n)}</li>`).join('') || '<li>Standard topology applied.</li>';
+
+  // BOM
+  const groups = {};
+  j.components.forEach(c=>{
+    const k = c.value+'|'+c.package+'|'+c.mpn;
+    (groups[k] = groups[k] || {c, refs:[]}).refs.push(c.ref);
+  });
+  $('bom-count').textContent = Object.keys(groups).length + ' lines';
+  $('bom').innerHTML = Object.values(groups).map(g=>`
+    <tr><td class="mono">${g.refs.join(' ')}</td><td>${esc(g.c.value)}</td>
+    <td class="mono">${g.c.mpn?esc(g.c.mpn):'<span class=muted>—</span>'}</td>
+    <td>${esc(g.c.package||'—')}</td><td class="muted" style="font-size:11.5px">${esc(g.c.footprint||'')}</td></tr>`).join('');
+
+  // Nets
+  $('net-count').textContent = j.nets.length;
+  $('nets').innerHTML = j.nets.map(n=>`
+    <div class="netline">
+      <span class="netname ${n.is_power?'power':''}">${esc(n.name)}</span>
+      <span class="muted">${n.endpoints.map(e=>e.ref+'.'+e.pin).join(', ')}</span>
+    </div>`).join('');
+
+  // ERC
+  $('erc').innerHTML = erc.issues.map(i=>{
+    const cls = i.severity==='error'?'errc':i.severity==='warning'?'warnc':'ok';
+    const ic = i.severity==='error'?'✕':i.severity==='warning'?'!':'✓';
+    return `<div class="issue"><span class="${cls}">${ic}</span><span>${esc(i.message)}</span></div>`;
+  }).join('');
+}
+
+function drawBoard(j){
+  const svg = $('canvas');
+  const W = 800, H = 420, pad = 50;
+  const xs = j.components.map(c=>c.x), ys = j.components.map(c=>c.y);
+  const minX = Math.min(...xs), maxX = Math.max(...xs);
+  const minY = Math.min(...ys), maxY = Math.max(...ys);
+  const sx = (maxX-minX)||1, sy = (maxY-minY)||1;
+  const TX = x => pad + (x-minX)/sx * (W-2*pad);
+  const TY = y => pad + (y-minY)/sy * (H-2*pad);
+
+  const pos = {};
+  j.components.forEach(c=> pos[c.ref] = {x:TX(c.x), y:TY(c.y), c});
+
+  let lines = '';
+  // ratsnest for signal (non-power) nets
+  j.nets.forEach(n=>{
+    if(n.is_power) return;
+    const pts = n.endpoints.map(e=>pos[e.ref]).filter(Boolean);
+    for(let i=0;i<pts.length-1;i++){
+      lines += `<line x1="${pts[i].x}" y1="${pts[i].y}" x2="${pts[i+1].x}" y2="${pts[i+1].y}" stroke="#33507a" stroke-width="1.1" />`;
+    }
+  });
+
+  const colors = {resistor:'#f0b429', capacitor:'#4f8cff', led:'#22d3a6', ic:'#c07cff', module:'#ff7ca8', connector:'#7cd6ff', diode:'#22d3a6'};
+  let nodes = '';
+  Object.values(pos).forEach(p=>{
+    const col = colors[p.c.type] || '#8b98a9';
+    const w = p.c.type==='ic'||p.c.type==='module' ? 46 : 30;
+    const h = p.c.type==='ic'||p.c.type==='module' ? 34 : 22;
+    nodes += `
+      <g>
+        <rect x="${p.x-w/2}" y="${p.y-h/2}" width="${w}" height="${h}" rx="5"
+          fill="#0e141d" stroke="${col}" stroke-width="1.6"/>
+        <text x="${p.x}" y="${p.y-1}" fill="${col}" font-size="11" font-family="Consolas" text-anchor="middle" font-weight="bold">${p.c.ref}</text>
+        <text x="${p.x}" y="${p.y+11}" fill="#8b98a9" font-size="8.5" font-family="Consolas" text-anchor="middle">${esc((p.c.value||'').slice(0,10))}</text>
+      </g>`;
+  });
+
+  svg.innerHTML = lines + nodes;
+}
+
+function downloadText(name, text){
+  const blob = new Blob([text], {type:'text/plain'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = name; a.click();
+  URL.revokeObjectURL(a.href);
+}
+function esc(s){ return String(s).replace(/[&<>"]/g, c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])); }
+</script>
+</body>
+</html>
